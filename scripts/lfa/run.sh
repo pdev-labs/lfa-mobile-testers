@@ -54,6 +54,10 @@ timeout --kill-after=60 "${E2E_TIMEOUT:-4500}" "${SSH[@]}" "cd ~/lfa && \
     bash tests/termux-e2e.sh" 2>&1 | tee "$OUT/e2e.log"
 E2E_RC=${PIPESTATUS[0]}
 printf '%s\n' "$E2E_RC" > "$OUT/e2e.rc"
+# The installer log is where a slow/stuck apt or proot-distro step shows.
+log "Last lines of the in-guest install log"
+"${SSH[@]}" 'tail -n 60 "$TMPDIR/lfa-e2e/lfa-e2e-install.log" 2>/dev/null' \
+    | tee "$OUT/install-tail.log" || true
 if [ "$E2E_RC" != 0 ]; then
     echo "::warning title=$PERSONA::$PERSONA: LFA E2E scenario exited $E2E_RC; the agent will inspect it"
 else
