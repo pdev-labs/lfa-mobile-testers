@@ -12,7 +12,8 @@
       "backend": "vnc",
       "scenario": "legacy",
       "role": "root",
-      "focus": "legacy Termux 0.118.0, VNC only, root terminal"
+      "focus": "legacy Termux 0.118.0, VNC only, root terminal",
+      "target": "default"
     },
     {
       "id": "api24-user",
@@ -24,7 +25,8 @@
       "backend": "vnc",
       "scenario": "legacy",
       "role": "user",
-      "focus": "legacy Termux 0.118.0, VNC only, Linux user terminal"
+      "focus": "legacy Termux 0.118.0, VNC only, Linux user terminal",
+      "target": "default"
     },
     {
       "id": "api26-root",

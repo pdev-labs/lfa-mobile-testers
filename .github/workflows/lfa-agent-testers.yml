@@ -55,6 +55,7 @@ jobs:
               "persona": p["id"], "api": p["api"], "arch": p["arch"],
               "distro": p["distro"], "desktop": p["desktop"],
               "backend": p["backend"], "scenario": p["scenario"],
+              "target": p.get("target", "google_apis"),
               "role": p["role"],
           } for p in chosen]
           print("personas=" + json.dumps({"include": include}))
@@ -141,7 +142,7 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: ${{ matrix.arch }}
-          target: google_apis
+          target: ${{ matrix.target }}
           profile: pixel_5
           cores: 2
           ram-size: 4096M
