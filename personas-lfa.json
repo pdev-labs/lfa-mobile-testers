@@ -5,7 +5,7 @@
     {
       "id": "api24-root",
       "api": "24",
-      "arch": "x86",
+      "arch": "x86_64",
       "device": "Pixel 5",
       "distro": "debian",
       "desktop": "xfce4",
@@ -17,7 +17,7 @@
     {
       "id": "api24-user",
       "api": "24",
-      "arch": "x86",
+      "arch": "x86_64",
       "device": "Pixel 5",
       "distro": "debian",
       "desktop": "xfce4",
