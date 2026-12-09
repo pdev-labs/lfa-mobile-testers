@@ -153,6 +153,7 @@ jobs:
             -no-window -no-snapshot -noaudio -no-boot-anim
             -gpu swiftshader_indirect -camera-back none -camera-front none
             -netdelay none -netspeed full
+            -dns-server 8.8.8.8,1.1.1.1
           script: bash scripts/lfa/run.sh
 
       - name: Encrypt results
