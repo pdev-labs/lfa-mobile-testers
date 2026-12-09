@@ -41,6 +41,8 @@ tar --exclude=.git --exclude=.test-tmp --exclude='*.log' \
 "${SSH[@]}" 'rm -rf ~/lfa && mkdir -p ~/lfa && tar -xzf ~/lfa-repo.tgz -C ~/lfa && rm -f ~/lfa-repo.tgz' || exit 1
 
 log "Running LFA scenario $KIND ($DISTRO/$DESKTOP/$BACKEND)"
+# Headless emulators have no usable host GPU for virpipe; the harness asks
+# for software rendering so Xvnc does not abort.
 # The job timeout is the last resort. This makes a hung install fail while
 # the logs are still useful enough to see where it stopped.
 timeout --kill-after=60 "${E2E_TIMEOUT:-4500}" "${SSH[@]}" "cd ~/lfa && \
@@ -51,6 +53,7 @@ timeout --kill-after=60 "${E2E_TIMEOUT:-4500}" "${SSH[@]}" "cd ~/lfa && \
     LFA_E2E_INSTANCE='$INSTANCE' \
     LFA_VNC_PASSWORD='lfaci' \
     LFA_E2E_DIAGNOSTICS=1 \
+    NEED_VIRGL=0 \
     bash tests/termux-e2e.sh" 2>&1 | tee "$OUT/e2e.log"
 E2E_RC=${PIPESTATUS[0]}
 printf '%s\n' "$E2E_RC" > "$OUT/e2e.rc"
