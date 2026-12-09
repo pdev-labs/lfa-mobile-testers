@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# One LFA persona inside reactivecircus/android-emulator-runner.
+# Installs Termux + LFA with LFA's own Android harness, runs the scenario's
+# end-to-end checks, then hands the emulator to a Claude Code agent over SSH.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+LFA="$ROOT/lfa"
+PERSONA="${PERSONA:?}"
+API="${PERSONA_API:?}"
+ARCH="${SCENARIO_ARCH:-x86_64}"
+DISTRO="${SCENARIO_DISTRO:?}"
+DESKTOP="${SCENARIO_DESKTOP:?}"
+BACKEND="${SCENARIO_BACKEND:?}"
+KIND="${SCENARIO_KIND:-install}"
+ROLE="${PERSONA_ROLE:?}"
+INSTANCE="${INSTANCE:-ci-$DISTRO}"
+KEY="${RUNNER_TEMP:-/tmp}/termux-ssh/id_ed25519"
+OUT="$ROOT/results/$PERSONA"
+mkdir -p "$OUT"
+
+SSH=(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+     -o ConnectTimeout=15 -o ServerAliveInterval=15 -i "$KEY" -p 8022 termux@127.0.0.1)
+SCP=(scp -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+     -i "$KEY" -P 8022)
+
+log() { printf '\n[%s] %s\n' "$PERSONA" "$*"; }
+
+log "Installing Termux on API $API ($ARCH)"
+export TERMUX_API_LEVEL="$API" TERMUX_ARCH="$ARCH"
+bash "$LFA/.github/scripts/android/install-termux.sh" || exit 1
+if [ "$API" -ge 26 ]; then
+    bash "$LFA/.github/scripts/android/install-termux-x11.sh" || exit 1
+fi
+bash "$LFA/.github/scripts/android/start-termux-ssh.sh" || exit 1
+
+log "Pushing Linux for Android"
+tar --exclude=.git --exclude=.test-tmp --exclude='*.log' \
+    -czf "${RUNNER_TEMP:-/tmp}/lfa-repo.tgz" -C "$LFA" .
+"${SCP[@]}" "${RUNNER_TEMP:-/tmp}/lfa-repo.tgz" termux@127.0.0.1:lfa-repo.tgz >/dev/null || exit 1
+"${SSH[@]}" 'rm -rf ~/lfa && mkdir -p ~/lfa && tar -xzf ~/lfa-repo.tgz -C ~/lfa && rm -f ~/lfa-repo.tgz' || exit 1
+
+log "Running LFA scenario $KIND ($DISTRO/$DESKTOP/$BACKEND)"
+"${SSH[@]}" "cd ~/lfa && \
+    LFA_E2E_DISTRO='$DISTRO' \
+    LFA_E2E_DESKTOP='$DESKTOP' \
+    LFA_E2E_BACKEND='$BACKEND' \
+    LFA_E2E_SCENARIO='$KIND' \
+    LFA_E2E_INSTANCE='$INSTANCE' \
+    LFA_VNC_PASSWORD='lfaci' \
+    LFA_E2E_DIAGNOSTICS=1 \
+    bash tests/termux-e2e.sh" > "$OUT/e2e.log" 2>&1
+E2E_RC=$?
+printf '%s\n' "$E2E_RC" > "$OUT/e2e.rc"
+if [ "$E2E_RC" != 0 ]; then
+    echo "::warning title=$PERSONA::$PERSONA: LFA E2E scenario exited $E2E_RC; the agent will inspect it"
+else
+    log "LFA scenario passed"
+fi
+
+# A small, plain-text snapshot for every persona, even without a model.
+"${SSH[@]}" "cd ~/lfa && ./install_linux.sh --cli bridge status '$INSTANCE' && \
+    ./install_linux.sh --cli bridge doctor '$INSTANCE'" > "$OUT/bridge.txt" 2>&1 || true
+
+if [ "${RUN_AGENT:-true}" != "true" ]; then
+    log "Agent disabled (agent=false): install and scenario only"
+    adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
+    exit "$E2E_RC"
+fi
+
+if ! command -v claude >/dev/null 2>&1; then
+    echo "::error title=$PERSONA::claude is not installed"
+    exit 1
+fi
+
+# shellcheck source=/dev/null
+source "$ROOT/scripts/llm_env.sh" || exit 1
+export TERMUX_SSH_KEY="$KEY" TERMUX_SSH_PORT=8022 TERMUX_SSH_USER=termux
+export PERSONA API ROLE DISTRO DESKTOP BACKEND INSTANCE
+
+ALLOWED="Bash(ssh:*),Bash(scp:*),Bash(adb:*),Bash(cat:*),Bash(ls:*),Bash(mkdir:*),Bash(sleep:*),Bash(grep:*),Bash(head:*),Bash(tail:*),Bash(awk:*),Read(briefs/**),Read(personas-lfa.json),Read(results/**),Write(./results/**),Edit(./results/**)"
+PROMPT="$(printf 'Persona: %s\nAndroid API: %s\nRole: %s\nDistro: %s\nDesktop: %s\nBackend: %s\nInstance: %s\n\n' \
+    "$PERSONA" "$API" "$ROLE" "$DISTRO" "$DESKTOP" "$BACKEND" "$INSTANCE"
+    cat "$ROOT/briefs/lfa.md")"
+
+log "Starting the agent"
+cd "$ROOT" || exit 1
+claude -p "$PROMPT" --model "${MODEL:-sonnet}" --max-turns 90 \
+    --output-format json --tools "${AGENT_TOOLS:-Bash,Read,Write,Edit}" \
+    --allowedTools "$ALLOWED" \
+    > "$OUT/agent-output.json" 2> "$OUT/agent-errors.txt"
+AGENT_RC=$?
+printf '%s\n' "$AGENT_RC" > "$OUT/agent.rc"
+python3 "$ROOT/scripts/agent_status.py" \
+    "$OUT/agent-output.json" "$OUT/agent-errors.txt" "$PERSONA" || true
+
+adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
+
+# Keep the last terminal state in the encrypted results, not in the public log.
+"${SSH[@]}" "cd ~/lfa && ./install_linux.sh --cli status -i '$INSTANCE' --json" \
+    > "$OUT/status.json" 2>&1 || true
+
+log "Finished (scenario $E2E_RC, agent $AGENT_RC)"
+exit 0

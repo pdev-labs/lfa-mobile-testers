@@ -1,0 +1,102 @@
+{
+  "source": "pdev-labs/Linux-For-Android",
+  "note": "One persona per Android API level and guest account. The workflow matrix in .github/workflows/lfa-agent-testers.yml is the source of truth; keep this file in sync.",
+  "personas": [
+    {
+      "id": "api24-root",
+      "api": "24",
+      "arch": "x86",
+      "device": "Pixel 5",
+      "distro": "debian",
+      "desktop": "xfce4",
+      "backend": "vnc",
+      "scenario": "legacy",
+      "role": "root",
+      "focus": "legacy Termux 0.118.0, VNC only, root terminal"
+    },
+    {
+      "id": "api24-user",
+      "api": "24",
+      "arch": "x86",
+      "device": "Pixel 5",
+      "distro": "debian",
+      "desktop": "xfce4",
+      "backend": "vnc",
+      "scenario": "legacy",
+      "role": "user",
+      "focus": "legacy Termux 0.118.0, VNC only, Linux user terminal"
+    },
+    {
+      "id": "api26-root",
+      "api": "26",
+      "arch": "x86_64",
+      "device": "Pixel 5",
+      "distro": "ubuntu",
+      "desktop": "xfce4",
+      "backend": "x11",
+      "scenario": "install",
+      "role": "root",
+      "focus": "first Android version with Termux:X11, root terminal and desktop"
+    },
+    {
+      "id": "api26-user",
+      "api": "26",
+      "arch": "x86_64",
+      "device": "Pixel 5",
+      "distro": "ubuntu",
+      "desktop": "xfce4",
+      "backend": "x11",
+      "scenario": "install",
+      "role": "user",
+      "focus": "first Android version with Termux:X11, Linux user terminal and desktop"
+    },
+    {
+      "id": "api33-root",
+      "api": "33",
+      "arch": "x86_64",
+      "device": "Pixel 5",
+      "distro": "debian",
+      "desktop": "xfce4",
+      "backend": "vnc",
+      "scenario": "install",
+      "role": "root",
+      "focus": "modern Android, VNC, root terminal"
+    },
+    {
+      "id": "api33-user",
+      "api": "33",
+      "arch": "x86_64",
+      "device": "Pixel 5",
+      "distro": "debian",
+      "desktop": "xfce4",
+      "backend": "vnc",
+      "scenario": "install",
+      "role": "user",
+      "focus": "modern Android, VNC, Linux user terminal"
+    },
+    {
+      "id": "api36-root",
+      "api": "36",
+      "arch": "x86_64",
+      "device": "Pixel 5",
+      "distro": "ubuntu",
+      "desktop": "xfce4",
+      "backend": "vnc",
+      "scenario": "install",
+      "role": "root",
+      "focus": "newest Android, VNC, root terminal"
+    },
+    {
+      "id": "api36-user",
+      "api": "36",
+      "arch": "x86_64",
+      "device": "Pixel 5",
+      "distro": "ubuntu",
+      "desktop": "xfce4",
+      "backend": "vnc",
+      "scenario": "install",
+      "role": "user",
+      "focus": "newest Android, VNC, Linux user terminal"
+    }
+  ]
+}
