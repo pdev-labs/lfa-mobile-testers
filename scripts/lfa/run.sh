@@ -26,6 +26,38 @@ SCP=(scp -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev
 
 log() { printf '\n[%s] %s\n' "$PERSONA" "$*"; }
 
+# The emulator can be "booted" before its user-mode DNS works, and on some
+# hosted runners the external resolver in -dns-server is unreachable. Wait
+# until the guest resolves a name before handing it to the Termux bootstrap;
+# that script then only has to cope with slow package mirrors.
+wait_for_emulator_dns() {
+    local _i _out
+    for _i in $(seq 1 40); do
+        _out="$(timeout 15 adb shell ping -c 1 -W 2 packages.termux.dev 2>&1 || true)"
+        case "$_out" in
+            *"unknown host"*|*"No address associated"*|*"Network is unreachable"*|"")
+                ;;
+            *)
+                log "Emulator DNS is ready (attempt $_i)."
+                return 0
+                ;;
+        esac
+        if [ "$_i" = 6 ] || [ "$_i" = 18 ]; then
+            log "Reinitialising emulator networking (attempt $_i)"
+            adb shell 'svc wifi disable' >/dev/null 2>&1 || true
+            sleep 2
+            adb shell 'svc wifi enable' >/dev/null 2>&1 || true
+        fi
+        sleep 10
+    done
+    echo "::warning title=$PERSONA::Emulator DNS never resolved; the Termux bootstrap will retry"
+    timeout 30 adb shell 'ip addr; ip route; getprop | grep -i dns' 2>&1 | tail -40 || true
+    return 1
+}
+
+log "Waiting for emulator DNS"
+wait_for_emulator_dns || true
+
 log "Installing Termux on API $API ($ARCH)"
 export TERMUX_API_LEVEL="$API" TERMUX_ARCH="$ARCH"
 bash "$LFA/.github/scripts/android/install-termux.sh" || exit 1
