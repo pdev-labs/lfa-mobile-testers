@@ -49,8 +49,8 @@ log "Running LFA scenario $KIND ($DISTRO/$DESKTOP/$BACKEND)"
     LFA_E2E_INSTANCE='$INSTANCE' \
     LFA_VNC_PASSWORD='lfaci' \
     LFA_E2E_DIAGNOSTICS=1 \
-    bash tests/termux-e2e.sh" > "$OUT/e2e.log" 2>&1
-E2E_RC=$?
+    bash tests/termux-e2e.sh" 2>&1 | tee "$OUT/e2e.log"
+E2E_RC=${PIPESTATUS[0]}
 printf '%s\n' "$E2E_RC" > "$OUT/e2e.rc"
 if [ "$E2E_RC" != 0 ]; then
     echo "::warning title=$PERSONA::$PERSONA: LFA E2E scenario exited $E2E_RC; the agent will inspect it"
