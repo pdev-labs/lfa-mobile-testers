@@ -58,6 +58,19 @@ printf '%s\n' "$E2E_RC" > "$OUT/e2e.rc"
 log "Last lines of the in-guest install log"
 timeout 120 "${SSH[@]}" 'tail -n 60 "$TMPDIR/lfa-e2e/lfa-e2e-install.log" 2>/dev/null' \
     | tee "$OUT/install-tail.log" || true
+log "Desktop startup logs"
+timeout 120 "${SSH[@]}" 'for f in "$TMPDIR"/lfa-vnc-*.log "$TMPDIR"/lfa-x11-*.log; do
+        [ -f "$f" ] || continue
+        echo "== $f"; tail -n 40 "$f"
+    done
+    for d in "$PREFIX"/var/lib/proot-distro/installed-rootfs/* \
+             "$PREFIX"/var/lib/proot-distro/containers/*/rootfs; do
+        for h in "$d"/home/*/start-linux-session.log "$d"/root/start-linux-session.log \
+                 "$d"/home/*/.vnc-xvnc.log; do
+            [ -f "$h" ] || continue
+            echo "== $h"; tail -n 30 "$h"
+        done
+    done' | tee "$OUT/desktop-tail.log" || true
 if [ "$E2E_RC" != 0 ]; then
     echo "::warning title=$PERSONA::$PERSONA: LFA E2E scenario exited $E2E_RC; the agent will inspect it"
 else
