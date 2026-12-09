@@ -19,6 +19,16 @@ KEY="${RUNNER_TEMP:-/tmp}/termux-ssh/id_ed25519"
 OUT="$ROOT/results/$PERSONA"
 mkdir -p "$OUT"
 
+# A host-side proxy lets Termux reach the mirrors even when the emulator's
+# in-app resolver is dead (a real failure mode on the hosted runners).
+PROXY_PORT=8899
+export LFA_CI_HTTP_PROXY="http://10.0.2.2:$PROXY_PORT"
+proxy_pid=""
+cleanup() {
+    [ -n "$proxy_pid" ] && kill "$proxy_pid" 2>/dev/null || true
+}
+trap cleanup EXIT
+
 SSH=(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
      -o ConnectTimeout=15 -o ServerAliveInterval=15 -i "$KEY" -p 8022 termux@127.0.0.1)
 SCP=(scp -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
@@ -58,6 +68,15 @@ wait_for_emulator_dns() {
 log "Waiting for emulator DNS"
 wait_for_emulator_dns || true
 
+log "Starting the host HTTP proxy"
+python3 "$LFA/.github/scripts/android/http-proxy.py" --port "$PROXY_PORT" \
+    > "$OUT/proxy.log" 2>&1 &
+proxy_pid=$!
+for _i in $(seq 1 20); do
+    (exec 3<>"/dev/tcp/127.0.0.1/$PROXY_PORT") 2>/dev/null && break
+    sleep 1
+done
+
 log "Installing Termux on API $API ($ARCH)"
 export TERMUX_API_LEVEL="$API" TERMUX_ARCH="$ARCH"
 bash "$LFA/.github/scripts/android/install-termux.sh" || exit 1
@@ -78,6 +97,9 @@ log "Running LFA scenario $KIND ($DISTRO/$DESKTOP/$BACKEND)"
 # The job timeout is the last resort. This makes a hung install fail while
 # the logs are still useful enough to see where it stopped.
 timeout --kill-after=60 "${E2E_TIMEOUT:-4500}" "${SSH[@]}" "cd ~/lfa && \
+    http_proxy='$LFA_CI_HTTP_PROXY' https_proxy='$LFA_CI_HTTP_PROXY' \
+    HTTP_PROXY='$LFA_CI_HTTP_PROXY' HTTPS_PROXY='$LFA_CI_HTTP_PROXY' \
+    all_proxy='$LFA_CI_HTTP_PROXY' ALL_PROXY='$LFA_CI_HTTP_PROXY' \
     LFA_E2E_DISTRO='$DISTRO' \
     LFA_E2E_DESKTOP='$DESKTOP' \
     LFA_E2E_BACKEND='$BACKEND' \

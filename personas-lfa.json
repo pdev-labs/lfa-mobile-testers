@@ -5,27 +5,27 @@
     {
       "id": "api24-root",
       "api": "24",
-      "arch": "x86",
+      "arch": "x86_64",
       "device": "Pixel 5",
       "distro": "debian",
       "desktop": "xfce4",
       "backend": "vnc",
       "scenario": "legacy",
       "role": "root",
-      "focus": "legacy 32-bit Termux 0.118.0, VNC only, root terminal",
+      "focus": "legacy Termux 0.118.0, VNC only, root terminal",
       "target": "default"
     },
     {
       "id": "api24-user",
       "api": "24",
-      "arch": "x86",
+      "arch": "x86_64",
       "device": "Pixel 5",
       "distro": "debian",
       "desktop": "xfce4",
       "backend": "vnc",
       "scenario": "legacy",
       "role": "user",
-      "focus": "legacy 32-bit Termux 0.118.0, VNC only, Linux user terminal",
+      "focus": "legacy Termux 0.118.0, VNC only, Linux user terminal",
       "target": "default"
     },
     {
