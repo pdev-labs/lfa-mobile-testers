@@ -20,6 +20,9 @@ on:
       llm_base_url:
         description: Optional Anthropic-compatible API (key in LLM_API_KEY)
         default: ""
+      personas:
+        description: Space-separated persona ids to run (empty = all)
+        default: ""
   schedule:
     - cron: "0 6 * * 1"
 
@@ -32,6 +35,8 @@ jobs:
     name: ${{ matrix.persona }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    # `personas` lets a debug run pick one persona without a local edit.
+    if: ${{ inputs.personas == '' || contains(format(' {0} ', inputs.personas), format(' {0} ', matrix.persona)) }}
     strategy:
       fail-fast: false
       max-parallel: 8   # model usage: start with 2-4 on a subscription
