@@ -56,7 +56,7 @@ E2E_RC=${PIPESTATUS[0]}
 printf '%s\n' "$E2E_RC" > "$OUT/e2e.rc"
 # The installer log is where a slow/stuck apt or proot-distro step shows.
 log "Last lines of the in-guest install log"
-"${SSH[@]}" 'tail -n 60 "$TMPDIR/lfa-e2e/lfa-e2e-install.log" 2>/dev/null' \
+timeout 120 "${SSH[@]}" 'tail -n 60 "$TMPDIR/lfa-e2e/lfa-e2e-install.log" 2>/dev/null' \
     | tee "$OUT/install-tail.log" || true
 if [ "$E2E_RC" != 0 ]; then
     echo "::warning title=$PERSONA::$PERSONA: LFA E2E scenario exited $E2E_RC; the agent will inspect it"
@@ -65,12 +65,12 @@ else
 fi
 
 # A small, plain-text snapshot for every persona, even without a model.
-"${SSH[@]}" "cd ~/lfa && ./install_linux.sh --cli bridge status '$INSTANCE' && \
+timeout 180 "${SSH[@]}" "cd ~/lfa && ./install_linux.sh --cli bridge status '$INSTANCE' && \
     ./install_linux.sh --cli bridge doctor '$INSTANCE'" > "$OUT/bridge.txt" 2>&1 || true
 
 if [ "${RUN_AGENT:-true}" != "true" ]; then
     log "Agent disabled (agent=false): install and scenario only"
-    adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
+    timeout 30 adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
     exit "$E2E_RC"
 fi
 
@@ -100,10 +100,10 @@ printf '%s\n' "$AGENT_RC" > "$OUT/agent.rc"
 python3 "$ROOT/scripts/agent_status.py" \
     "$OUT/agent-output.json" "$OUT/agent-errors.txt" "$PERSONA" || true
 
-adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
+timeout 30 adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
 
 # Keep the last terminal state in the encrypted results, not in the public log.
-"${SSH[@]}" "cd ~/lfa && ./install_linux.sh --cli status -i '$INSTANCE' --json" \
+timeout 120 "${SSH[@]}" "cd ~/lfa && ./install_linux.sh --cli status -i '$INSTANCE' --json" \
     > "$OUT/status.json" 2>&1 || true
 
 log "Finished (scenario $E2E_RC, agent $AGENT_RC)"
