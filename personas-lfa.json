@@ -1,6 +1,6 @@
 {
   "source": "pdev-labs/Linux-For-Android",
-  "note": "One persona per Android API level and guest account. The workflow matrix in .github/workflows/lfa-agent-testers.yml is the source of truth; keep this file in sync.",
+  "note": "One persona per Android API level and guest account. This file is the source of truth; the workflow builds its matrix from it, and the personas input filters it.",
   "personas": [
     {
       "id": "api24-root",

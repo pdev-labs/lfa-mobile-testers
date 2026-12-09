@@ -41,7 +41,9 @@ tar --exclude=.git --exclude=.test-tmp --exclude='*.log' \
 "${SSH[@]}" 'rm -rf ~/lfa && mkdir -p ~/lfa && tar -xzf ~/lfa-repo.tgz -C ~/lfa && rm -f ~/lfa-repo.tgz' || exit 1
 
 log "Running LFA scenario $KIND ($DISTRO/$DESKTOP/$BACKEND)"
-"${SSH[@]}" "cd ~/lfa && \
+# The job timeout is the last resort. This makes a hung install fail while
+# the logs are still useful enough to see where it stopped.
+timeout --kill-after=60 "${E2E_TIMEOUT:-4500}" "${SSH[@]}" "cd ~/lfa && \
     LFA_E2E_DISTRO='$DISTRO' \
     LFA_E2E_DESKTOP='$DESKTOP' \
     LFA_E2E_BACKEND='$BACKEND' \

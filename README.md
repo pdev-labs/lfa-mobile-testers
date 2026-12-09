@@ -23,9 +23,15 @@ bridge, root versus user accounts, desktops, and the start menu.
 | `api36-root` | 36 | Ubuntu / XFCE / VNC | root |
 | `api36-user` | 36 | Ubuntu / XFCE / VNC | Linux user |
 
-Android 24 is the legacy Termux 0.118.0 path and VNC only. Android 26 is the
-first Termux:X11 path. The matrix is in
-`.github/workflows/lfa-agent-testers.yml`; `personas-lfa.json` describes it.
+Android 24 is the oldest supported path and VNC only. Android below 24 is
+outside this matrix (LFA's own CI covers it with the pinned Termux 0.118.0).
+Android 26 is the first Termux:X11 path. `personas-lfa.json` defines the
+matrix; the workflow builds it from that file. To run one persona while
+debugging:
+
+```bash
+gh workflow run lfa-agent-testers.yml -f agent=false -f personas=api24-root
+```
 
 ## Set up once
 

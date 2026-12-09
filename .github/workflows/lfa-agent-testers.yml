@@ -23,6 +23,9 @@ on:
       personas:
         description: Space-separated persona ids to run (empty = all)
         default: ""
+      e2e_timeout:
+        description: Seconds before the in-Termux LFA checks are killed
+        default: "4500"
   schedule:
     - cron: "0 6 * * 1"
 
@@ -31,81 +34,43 @@ permissions:
   actions: read
 
 jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      personas: ${{ steps.gen.outputs.personas }}
+      count: ${{ steps.gen.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the persona matrix
+        id: gen
+        env:
+          FILTER: ${{ inputs.personas }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          data = json.load(open("personas-lfa.json"))
+          wanted = os.environ.get("FILTER", "").split()
+          chosen = [p for p in data["personas"] if not wanted or p["id"] in wanted]
+          include = [{
+              "persona": p["id"], "api": p["api"], "arch": p["arch"],
+              "distro": p["distro"], "desktop": p["desktop"],
+              "backend": p["backend"], "scenario": p["scenario"],
+              "role": p["role"],
+          } for p in chosen]
+          print("personas=" + json.dumps({"include": include}))
+          print("count=" + str(len(include)))
+          PY
+
   android:
     name: ${{ matrix.persona }}
+    needs: matrix
+    if: needs.matrix.outputs.count != '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    # `personas` lets a debug run pick one persona without a local edit.
-    if: ${{ inputs.personas == '' || contains(format(' {0} ', inputs.personas), format(' {0} ', matrix.persona)) }}
     strategy:
       fail-fast: false
       max-parallel: 8   # model usage: start with 2-4 on a subscription
-      matrix:
-        include:
-          - persona: api24-root
-            api: "24"
-            arch: x86_64
-            distro: debian
-            desktop: xfce4
-            backend: vnc
-            scenario: legacy
-            role: root
-          - persona: api24-user
-            api: "24"
-            arch: x86_64
-            distro: debian
-            desktop: xfce4
-            backend: vnc
-            scenario: legacy
-            role: user
-          - persona: api26-root
-            api: "26"
-            arch: x86_64
-            distro: ubuntu
-            desktop: xfce4
-            backend: x11
-            scenario: install
-            role: root
-          - persona: api26-user
-            api: "26"
-            arch: x86_64
-            distro: ubuntu
-            desktop: xfce4
-            backend: x11
-            scenario: install
-            role: user
-          - persona: api33-root
-            api: "33"
-            arch: x86_64
-            distro: debian
-            desktop: xfce4
-            backend: vnc
-            scenario: install
-            role: root
-          - persona: api33-user
-            api: "33"
-            arch: x86_64
-            distro: debian
-            desktop: xfce4
-            backend: vnc
-            scenario: install
-            role: user
-          - persona: api36-root
-            api: "36"
-            arch: x86_64
-            distro: ubuntu
-            desktop: xfce4
-            backend: vnc
-            scenario: install
-            role: root
-          - persona: api36-user
-            api: "36"
-            arch: x86_64
-            distro: ubuntu
-            desktop: xfce4
-            backend: vnc
-            scenario: install
-            role: user
+      matrix: ${{ fromJSON(needs.matrix.outputs.personas) }}
 
     steps:
       - uses: actions/checkout@v4
@@ -165,6 +130,7 @@ jobs:
           SCENARIO_KIND: ${{ matrix.scenario }}
           PERSONA_ROLE: ${{ matrix.role }}
           INSTANCE: ci-${{ matrix.distro }}
+          E2E_TIMEOUT: ${{ inputs.e2e_timeout }}
           RUN_AGENT: ${{ inputs.agent }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
