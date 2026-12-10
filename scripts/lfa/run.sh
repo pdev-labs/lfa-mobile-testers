@@ -70,6 +70,17 @@ wait_for_emulator_dns() {
 log "Waiting for emulator DNS"
 wait_for_emulator_dns || true
 
+# Android 7/8 kernels refuse AF_INET sockets to anything outside the `inet`
+# group, and `run-as` clears supplementary groups. LFA's helper re-enters the
+# app uid from a root adbd. Run it before `adb reverse`: `adb root` restarts
+# adbd and drops the mapping.
+if [ "$API" -lt 29 ]; then
+    if _appexec="$(bash "$LFA/.github/scripts/android/enable-appexec.sh" "$API" "$ARCH")"; then
+        export LFA_APPEXEC="$_appexec"
+        log "Root adbd enabled for the inet group (API $API)"
+    fi
+fi
+
 log "Starting the host HTTP proxy"
 python3 "$LFA/.github/scripts/android/http-proxy.py" --port "$PROXY_PORT" \
     > "$OUT/proxy.log" 2>&1 &
