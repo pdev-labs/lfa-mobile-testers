@@ -20,9 +20,11 @@ OUT="$ROOT/results/$PERSONA"
 mkdir -p "$OUT"
 
 # A host-side proxy lets Termux reach the mirrors even when the emulator's
-# in-app resolver is dead (a real failure mode on the hosted runners).
+# in-app resolver is dead (a real failure mode on the hosted runners). Reach
+# it through `adb reverse`: 10.0.2.2 depends on the same user-mode network
+# that is broken, so it can time out on these images.
 PROXY_PORT=8899
-export LFA_CI_HTTP_PROXY="http://10.0.2.2:$PROXY_PORT"
+export LFA_CI_HTTP_PROXY="http://127.0.0.1:$PROXY_PORT"
 proxy_pid=""
 cleanup() {
     [ -n "$proxy_pid" ] && kill "$proxy_pid" 2>/dev/null || true
@@ -76,6 +78,13 @@ for _i in $(seq 1 20); do
     (exec 3<>"/dev/tcp/127.0.0.1/$PROXY_PORT") 2>/dev/null && break
     sleep 1
 done
+adb reverse --remove "tcp:$PROXY_PORT" >/dev/null 2>&1 || true
+if adb reverse "tcp:$PROXY_PORT" "tcp:$PROXY_PORT" >/dev/null 2>&1; then
+    log "Proxy reachable through adb reverse on 127.0.0.1:$PROXY_PORT"
+else
+    echo "::warning title=$PERSONA::adb reverse failed; falling back to the emulator host alias"
+    export LFA_CI_HTTP_PROXY="http://10.0.2.2:$PROXY_PORT"
+fi
 
 log "Installing Termux on API $API ($ARCH)"
 export TERMUX_API_LEVEL="$API" TERMUX_ARCH="$ARCH"
