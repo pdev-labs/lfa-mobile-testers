@@ -125,9 +125,13 @@ jobs:
 
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/local/lib/android/sdk/ndk \
-            /usr/share/dotnet \
-            /opt/hostedtoolcache/CodeQL
+          # Keep the NDK on Android 7/8: enable-appexec.sh compiles the helper
+          # that restores the `inet` group, and without it the bootstrap loses
+          # network under run-as. Newer APIs do not need it.
+          if [ "${{ matrix.api }}" -ge 29 ]; then
+            sudo rm -rf /usr/local/lib/android/sdk/ndk
+          fi
+          sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache/CodeQL
           docker image prune -af || true
           sudo apt-get clean
           df -h /
